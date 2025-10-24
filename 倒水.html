@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Water Sort Puzzle</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#8b5cf6',
+                        accent: '#f43f5e',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        info: '#06b6d4',
+                        light: '#f3f4f6',
+                        dark: '#1f2937',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'pour': 'pour 1s ease-in-out',
+                        'bubble': 'bubble 2s ease-in-out infinite',
+                        'celebrate': 'celebrate 0.5s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        pour: {
+                            '0%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(10px)' },
+                            '100%': { transform: 'translateY(0)' },
+                        },
+                        bubble: {
+                            '0%': { transform: 'scale(1)' },
+                            '50%': { transform: 'scale(1.05)' },
+                            '100%': { transform: 'scale(1)' },
+                        },
+                        celebrate: {
+                            '0%': { transform: 'scale(1)' },
+                            '100%': { transform: 'scale(1.1)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass {
+                background: rgba(255, 255, 255, 0.25);
+                backdrop-filter: blur(4px);
+                -webkit-backdrop-filter: blur(4px);
+                border: 1px solid rgba(255, 255, 255, 0.18);
+            }
+            .bottle-shadow {
+                box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            }
+            .selected {
+                box-shadow: 0 0 0 3px #3b82f6, 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+                transform: translateY(-5px);
+            }
+            .liquid-transition {
+                transition: height 0.5s ease-in-out;
+            }
+            .bottle-transition {
+                transition: all 0.3s ease;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-purple-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-primary mb-2">Water Sort Puzzle</h1>
+            <p class="text-gray-600">Sort the colored water into separate bottles. Tap a bottle to select it, then tap another to pour.</p>
+        </header>
+
+        <!-- Game Controls -->
+        <div class="flex justify-center gap-4 mb-8">
+            <button id="newGameBtn" class="bg-primary hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-full shadow-lg transition-all duration-300 flex items-center">
+                <i class="fa fa-refresh mr-2"></i> New Game
+            </button>
+            <button id="undoBtn" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-6 rounded-full shadow-lg transition-all duration-300 flex items-center">
+                <i class="fa fa-undo mr-2"></i> Undo
+            </button>
+            <div class="flex items-center ml-4">
+                <span class="text-gray-700 mr-2">Moves:</span>
+                <span id="movesCounter" class="bg-white px-3 py-1 rounded-full shadow text-gray-800 font-bold">0</span>
+            </div>
+        </div>
+
+        <!-- Game Board -->
+        <div id="gameBoard" class="grid grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4 md:gap-6">
+            <!-- Bottles will be generated here -->
+        </div>
+
+        <!-- Game Message -->
+        <div id="gameMessage" class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50 hidden">
+            <div class="bg-white rounded-xl p-8 max-w-md w-full text-center shadow-2xl transform transition-all">
+                <h2 id="messageTitle" class="text-3xl font-bold mb-4 text-primary">Congratulations!</h2>
+                <p id="messageText" class="text-gray-600 mb-6">You've completed the puzzle in <span id="finalMoves">0</span> moves!</p>
+                <button id="playAgainBtn" class="bg-primary hover:bg-blue-600 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-all duration-300">
+                    Play Again
+                </button>
+            </div>
+        </div>
+
+        <!-- How to Play Modal -->
+        <div id="howToPlayModal" class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
+            <div class="bg-white rounded-xl p-8 max-w-md w-full shadow-2xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-primary">How to Play</h2>
+                    <button id="closeModalBtn" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                <ul class="text-gray-600 space-y-3">
+                    <li class="flex items-start">
+                        <i class="fa fa-check-circle text-success mt-1 mr-2"></i>
+                        <span>Tap a bottle to select it, then tap another bottle to pour the liquid.</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fa fa-check-circle text-success mt-1 mr-2"></i>
+                        <span>You can only pour liquid if the top color of the source bottle matches the top color of the destination bottle.</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fa fa-check-circle text-success mt-1 mr-2"></i>
+                        <span>You can also pour into an empty bottle.</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="fa fa-check-circle text-success mt-1 mr-2"></i>
+                        <span>The goal is to have each bottle contain only one color of liquid.</span>
+                    </li>
+                </ul>
+                <button id="startGameBtn" class="mt-6 bg-primary hover:bg-blue-600 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-all duration-300 w-full">
+                    Start Playing
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game configuration
+        const config = {
+            numBottles: 9, // Total bottles (7 full color bottles + 2 empty)
+            numEmptyBottles: 2,
+            bottleCapacity: 5,
+            numColors: 7,
+            colors: [
+                '#ef4444', // red-500
+                '#f97316', // orange-500
+                '#eab308', // yellow-500
+                '#22c55e', // green-500
+                '#0ea5e9', // blue-500
+                '#8b5cf6', // violet-500
+                '#ec4899'  // pink-500
+            ]
+        };
+
+        // Game state
+        let gameState = {
+            bottles: [],
+            selectedBottleIndex: -1,
+            moves: 0,
+            history: []
+        };
+
+        // DOM elements
+        const gameBoard = document.getElementById('gameBoard');
+        const movesCounter = document.getElementById('movesCounter');
+        const newGameBtn = document.getElementById('newGameBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const gameMessage = document.getElementById('gameMessage');
+        const messageTitle = document.getElementById('messageTitle');
+        const messageText = document.getElementById('messageText');
+        const finalMoves = document.getElementById('finalMoves');
+        const playAgainBtn = document.getElementById('playAgainBtn');
+        const howToPlayModal = document.getElementById('howToPlayModal');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const startGameBtn = document.getElementById('startGameBtn');
+
+        // Event listeners
+        newGameBtn.addEventListener('click', startNewGame);
+        undoBtn.addEventListener('click', undoMove);
+        playAgainBtn.addEventListener('click', () => {
+            gameMessage.classList.add('hidden');
+            startNewGame();
+        });
+        closeModalBtn.addEventListener('click', () => {
+            howToPlayModal.classList.add('hidden');
+        });
+        startGameBtn.addEventListener('click', () => {
+            howToPlayModal.classList.add('hidden');
+            startNewGame();
+        });
+
+        // Initialize the game
+        function initGame() {
+            // Show how to play modal
+            howToPlayModal.classList.remove('hidden');
+        }
+
+        // Start a new game
+        function startNewGame() {
+            // Reset game state
+            gameState = {
+                bottles: [],
+                selectedBottleIndex: -1,
+                moves: 0,
+                history: []
+            };
+            
+            // Update moves counter
+            movesCounter.textContent = gameState.moves;
+            
+            // Generate new bottles
+            generateBottles();
+            
+            // Render the game board
+            renderGameBoard();
+        }
+
+        // Generate random bottles
+        function generateBottles() {
+            // Create all possible liquid units - each color has exactly 5 units
+            const liquidUnits = [];
+            const unitsPerColor = 5; // Each color has exactly 5 units
+            
+            for (let colorIndex = 0; colorIndex < config.numColors; colorIndex++) {
+                for (let i = 0; i < unitsPerColor; i++) {
+                    liquidUnits.push(colorIndex);
+                }
+            }
+            
+            // Shuffle the liquid units
+            shuffleArray(liquidUnits);
+            
+            // Create filled bottles
+            const totalFilledBottlesCapacity = liquidUnits.length;
+            const filledBottlesCount = config.numBottles - config.numEmptyBottles;
+            
+            // Initialize all bottles as empty
+            for (let i = 0; i < config.numBottles; i++) {
+                gameState.bottles.push([]);
+            }
+            
+            // Distribute liquid units into bottles
+            let currentBottleIndex = 0;
+            while (liquidUnits.length > 0) {
+                // Skip empty bottles (last two)
+                if (currentBottleIndex >= filledBottlesCount) {
+                    currentBottleIndex = 0;
+                }
+                
+                // Add liquid to the current bottle if it's not full
+                if (gameState.bottles[currentBottleIndex].length < config.bottleCapacity) {
+                    gameState.bottles[currentBottleIndex].push(liquidUnits.pop());
+                }
+                
+                currentBottleIndex++;
+            }
+            
+            // Shuffle the bottles
+            shuffleArray(gameState.bottles);
+        }
+
+        // Render the game board
+        function renderGameBoard() {
+            // Clear the game board
+            gameBoard.innerHTML = '';
+            
+            // Create bottle elements
+            gameState.bottles.forEach((bottle, index) => {
+                const bottleElement = createBottleElement(bottle, index);
+                gameBoard.appendChild(bottleElement);
+            });
+        }
+
+        // Create a bottle element
+        function createBottleElement(bottle, index) {
+            const bottleDiv = document.createElement('div');
+            bottleDiv.className = `bottle relative w-20 h-36 mx-auto cursor-pointer bottle-transition ${gameState.selectedBottleIndex === index ? 'selected' : ''}`;
+            bottleDiv.dataset.index = index;
+            bottleDiv.addEventListener('click', () => selectBottle(index));
+            
+            // Create bottle container
+            const bottleContainer = document.createElement('div');
+            bottleContainer.className = 'bottle-inner w-full h-full border-4 border-gray-300 rounded-b-xl rounded-t-sm bg-white bg-opacity-70 bottle-shadow flex flex-col-reverse overflow-hidden';
+            
+            // Add liquid layers
+            const liquidHeight = 100 / config.bottleCapacity;
+            let currentHeight = 0;
+            
+            for (let i = 0; i < bottle.length; i++) {
+                const liquidLayer = document.createElement('div');
+                const colorIndex = bottle[i];
+                const color = config.colors[colorIndex];
+                
+                liquidLayer.className = 'liquid w-full liquid-transition';
+                liquidLayer.style.height = `${liquidHeight}%`;
+                liquidLayer.style.backgroundColor = color;
+                liquidLayer.style.bottom = `${currentHeight}%`;
+                
+                bottleContainer.appendChild(liquidLayer);
+                currentHeight += liquidHeight;
+            }
+            
+            // Add bottle cap
+            const bottleCap = document.createElement('div');
+            bottleCap.className = 'absolute top-0 left-0 right-0 h-4 bg-gray-400 rounded-t-sm';
+            
+            bottleDiv.appendChild(bottleContainer);
+            bottleDiv.appendChild(bottleCap);
+            
+            return bottleDiv;
+        }
+
+        // Select a bottle
+        function selectBottle(index) {
+            // If no bottle is selected, select this one
+            if (gameState.selectedBottleIndex === -1) {
+                // Only allow selecting non-empty bottles
+                if (gameState.bottles[index].length > 0) {
+                    gameState.selectedBottleIndex = index;
+                    renderGameBoard();
+                }
+            } 
+            // If a bottle is already selected, try to pour from it to the clicked bottle
+            else if (gameState.selectedBottleIndex !== index) {
+                pourLiquid(gameState.selectedBottleIndex, index);
+            } 
+            // If clicking the same bottle again, deselect it
+            else {
+                gameState.selectedBottleIndex = -1;
+                renderGameBoard();
+            }
+        }
+
+        // Pour liquid from one bottle to another
+        function pourLiquid(fromIndex, toIndex) {
+            const fromBottle = gameState.bottles[fromIndex];
+            const toBottle = gameState.bottles[toIndex];
+            
+            // Check if the pour is valid
+            if (isValidPour(fromBottle, toBottle)) {
+                // Save current state for undo
+                saveStateForUndo();
+                
+                // Get the color of the liquid to pour
+                const pourColor = fromBottle[fromBottle.length - 1];
+                
+                // Pour as much as possible
+                let pouredAmount = 0;
+                while (canPourMore(fromBottle, toBottle, pourColor)) {
+                    toBottle.push(fromBottle.pop());
+                    pouredAmount++;
+                }
+                
+                // Increment move counter
+                gameState.moves++;
+                movesCounter.textContent = gameState.moves;
+                
+                // Animate the pour
+                animatePour(fromIndex, toIndex, pouredAmount);
+                
+                // Deselect the bottle
+                gameState.selectedBottleIndex = -1;
+                
+                // Check if the game is won
+                setTimeout(() => {
+                    if (checkWin()) {
+                        showWinMessage();
+                    }
+                }, 500);
+            } else {
+                // Invalid move, deselect the bottle
+                gameState.selectedBottleIndex = -1;
+                renderGameBoard();
+            }
+        }
+
+        // Check if a pour is valid
+        function isValidPour(fromBottle, toBottle) {
+            // Can't pour from empty bottle
+            if (fromBottle.length === 0) return false;
+            
+            // Can't pour into full bottle
+            if (toBottle.length === config.bottleCapacity) return false;
+            
+            // Can pour into empty bottle
+            if (toBottle.length === 0) return true;
+            
+            // Can pour if top colors match
+            return fromBottle[fromBottle.length - 1] === toBottle[toBottle.length - 1];
+        }
+
+        // Check if more liquid can be poured
+        function canPourMore(fromBottle, toBottle, pourColor) {
+            // Check if destination is full
+            if (toBottle.length === config.bottleCapacity) return false;
+            
+            // Check if source has more liquid of the same color
+            if (fromBottle.length === 0 || fromBottle[fromBottle.length - 1] !== pourColor) return false;
+            
+            // Check if destination's top color matches
+            if (toBottle.length > 0 && toBottle[toBottle.length - 1] !== pourColor) return false;
+            
+            return true;
+        }
+
+        // Animate the pour
+        function animatePour(fromIndex, toIndex, pouredAmount) {
+            // Render the game board to show the new state
+            renderGameBoard();
+            
+            // Get the bottle elements
+            const fromBottleElement = document.querySelector(`.bottle[data-index="${fromIndex}"]`);
+            const toBottleElement = document.querySelector(`.bottle[data-index="${toIndex}"]`);
+            
+            // Add animation classes
+            fromBottleElement.classList.add('animate-pour');
+            toBottleElement.classList.add('animate-pour');
+            
+            // Remove animation classes after animation completes
+            setTimeout(() => {
+                fromBottleElement.classList.remove('animate-pour');
+                toBottleElement.classList.remove('animate-pour');
+            }, 1000);
+        }
+
+        // Save current state for undo
+        function saveStateForUndo() {
+            // Create a deep copy of the bottles array
+            const bottlesCopy = gameState.bottles.map(bottle => [...bottle]);
+            
+            // Save the state
+            gameState.history.push({
+                bottles: bottlesCopy,
+                moves: gameState.moves
+            });
+        }
+
+        // Undo the last move
+        function undoMove() {
+            if (gameState.history.length > 0) {
+                const previousState = gameState.history.pop();
+                gameState.bottles = previousState.bottles;
+                gameState.moves = previousState.moves;
+                gameState.selectedBottleIndex = -1;
+                
+                // Update moves counter
+                movesCounter.textContent = gameState.moves;
+                
+                // Render the game board
+                renderGameBoard();
+            }
+        }
+
+        // Check if the game is won
+        function checkWin() {
+            // Count the number of units for each color
+            const colorCounts = {};
+            for (let i = 0; i < config.numColors; i++) {
+                colorCounts[i] = 0;
+            }
+            
+            // Check each bottle
+            for (const bottle of gameState.bottles) {
+                // Bottle must be either full or empty
+                if (bottle.length !== 0 && bottle.length !== config.bottleCapacity) {
+                    return false;
+                }
+                
+                // If bottle is not empty, all units must be the same color
+                if (bottle.length > 0) {
+                    const color = bottle[0];
+                    for (const unit of bottle) {
+                        if (unit !== color) return false;
+                    }
+                    colorCounts[color]++;
+                }
+            }
+            
+            // Each color must have exactly one full bottle (since each color has exactly 5 units)
+            for (let i = 0; i < config.numColors; i++) {
+                if (colorCounts[i] !== 1) {
+                    return false;
+                }
+            }
+            
+            return true;
+        }
+
+        // Show win message
+        function showWinMessage() {
+            finalMoves.textContent = gameState.moves;
+            gameMessage.classList.remove('hidden');
+            
+            // Add celebration animation to message
+            const messageElement = gameMessage.querySelector('div');
+            messageElement.classList.add('animate-celebrate');
+        }
+
+        // Helper function to shuffle an array
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // Initialize the game when the page loads
+        window.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
